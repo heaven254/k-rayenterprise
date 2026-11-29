@@ -86,12 +86,15 @@ def register_simple_resource(url, table, fields, numeric_fields=(), column_map=N
         values = []
         for f in fields:
             values.append(_num(data, f) if f in numeric_fields else data.get(f))
-        columns = ", ".join(["user_id"] + db_columns)
-        placeholders = ", ".join(["%s"] * (len(db_columns) + 1))
+        extra_cols, extra_vals = [], []
+        if table == "sales":                      # who served the customer (from the login)
+            extra_cols, extra_vals = ["served_by"], [g.name]
+        columns = ", ".join(["user_id"] + db_columns + extra_cols)
+        placeholders = ", ".join(["%s"] * (len(db_columns) + 1 + len(extra_cols)))
         with db_cursor(commit=True) as cur:
             cur.execute(
                 f"INSERT INTO {table} ({columns}) VALUES ({placeholders}) RETURNING *",
-                [g.user_id] + values,
+                [g.user_id] + values + extra_vals,
             )
             row = cur.fetchone()
             row_out = _lite(_row_out(row, reverse_map))
@@ -207,6 +210,12 @@ register_simple_resource(
     "pumice-credit", "pumice_credit",
     fields=["date", "customer", "item", "qty", "price", "paid"],
     numeric_fields=("qty", "price", "paid"),
+)
+
+register_simple_resource(
+    "day-openings", "day_openings",
+    fields=["date", "account", "amount"],
+    numeric_fields=("amount",),
 )
 
 register_simple_resource(
@@ -376,9 +385,9 @@ def create_credit_sale():
     with db_cursor(commit=True) as cur:
         cur.execute(
             """INSERT INTO credit_sales
-               (user_id, receipt_id, date, customer, item, qty, price, total, paid, remaining)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 0, %s) RETURNING *""",
-            (g.user_id, receipt_id, data.get("date"), customer, item, qty, price, total, total),
+               (user_id, receipt_id, date, customer, item, qty, price, total, paid, remaining, served_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s) RETURNING *""",
+            (g.user_id, receipt_id, data.get("date"), customer, item, qty, price, total, total, g.name),
         )
         row = row_to_dict(cur.fetchone())
         log_activity(cur, g.user_id, g.name, "created", "credit_sales", row["id"],
@@ -425,6 +434,27 @@ def add_credit_payment(credit_sale_id):
                      f"customer: {sale['customer']}, paid: {amount}")
 
     return jsonify(updated), 201
+
+
+@bp.put("/credit-sales/<int:credit_sale_id>")
+@login_required
+def update_credit_sale(credit_sale_id):
+    """Change the date a credit loan was given."""
+    import re as _re
+    data = request.get_json(silent=True) or {}
+    new_date = str(data.get("date") or "")[:10]
+    if not _re.match(r"^\d{4}-\d{2}-\d{2}$", new_date):
+        return jsonify({"error": "A valid date is required"}), 400
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT * FROM credit_sales WHERE id = %s", (credit_sale_id,))
+        existing = cur.fetchone()
+        if not existing:
+            return jsonify({"error": "Credit sale not found"}), 404
+        cur.execute("UPDATE credit_sales SET date = %s WHERE id = %s RETURNING *", (new_date, credit_sale_id))
+        row = row_to_dict(cur.fetchone())
+        log_activity(cur, g.user_id, g.name, "updated", "credit_sales", credit_sale_id,
+                     f"customer: {existing['customer']}, item: {existing['item']}, date {existing['date']} -> {new_date}")
+    return jsonify(row)
 
 
 @bp.delete("/credit-sales/<int:credit_sale_id>")
