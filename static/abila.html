@@ -2087,14 +2087,27 @@
     </div>
 
     <div class="section" id="section-purchases">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-head"><div><h3>🤝 Supplier deposits (advances)</h3><div class="sub">Money you pay a supplier ahead of time. It leaves the account now and is used up when you buy from them (tick “Use supplier deposit” in the purchase form).</div></div></div>
+        <form class="inline-form" onsubmit="sdGive(event)">
+          <div class="field"><label>Supplier</label><input type="text" id="sd-supplier" list="sd-supplier-list" autocomplete="off" required placeholder="e.g. Silafrica"><datalist id="sd-supplier-list"></datalist></div>
+          <div class="field small"><label>Amount</label><input type="number" id="sd-amount" min="1" step="any" required></div>
+          <div class="field"><label>Paid from</label><select id="sd-account"><option value="cash">Cash</option><option value="mpesa">M-Pesa</option><option value="pochi">Pochi La Biashara</option><option value="moneybox">Moneybox</option></select></div>
+          <div class="field small"><label>Date</label><input type="date" id="sd-date"></div>
+          <div class="field"><label>Note (optional)</label><input type="text" id="sd-note" placeholder="e.g. advance for December stock"></div>
+          <button class="btn" type="submit">Give deposit</button>
+        </form>
+        <div id="sd-body" style="margin-top:12px;"></div>
+      </div>
       <div class="card">
         <div class="card-head">
           <div><h3>Build Supplier Purchase Receipt</h3><div class="sub">Add general inventory items (Pumice excluded)</div></div>
         </div>
         
         <form class="inline-form" id="purchase-form" onsubmit="addPurchaseItemToReceipt(event)">
-          <div class="field"><label>Supplier / Seller</label><input type="text" id="p-supplier" placeholder="e.g. Silafrica" required></div>
+          <div class="field"><label>Supplier / Seller</label><input type="text" id="p-supplier" list="sd-supplier-list" autocomplete="off" placeholder="e.g. Silafrica" required oninput="sdPurchaseHint()"></div>
           <div class="field small"><label>Date</label><input type="date" id="p-date" required onchange="handlePurchaseItemSelect()"></div>
+          <div class="field" id="p-usedep-wrap" style="display:none;"><label style="display:flex;gap:8px;align-items:center;cursor:pointer;"><input type="checkbox" id="p-usedep"> <span id="p-usedep-lbl"></span></label></div>
           <div class="field"><label>Paid From Account</label>
             <select id="p-account" required onchange="updatePurchaseSplitRemaining()">
               <option value="pochi">Pochi La Biashara</option>
@@ -4030,10 +4043,10 @@
 
       state.products = products.map(p => ({ id: p.id, name: p.name, category: p.category, cost: p.cost, price: p.price }));
       state.purchases = purchases.map(p => ({ id: p.id, receiptId: p.receipt_id, date: p.date, item: p.item, category: p.category, supplier: p.supplier, account: p.account, qty: p.qty, cost: p.cost }));
-      state.sales = sales.map(s => ({ id: s.id, receiptId: s.receipt_id, date: s.date, item: s.item, customer: s.customer, account: s.account, qty: s.qty, price: s.price }));
+      state.sales = sales.map(s => ({ id: s.id, receiptId: s.receipt_id, date: s.date, item: s.item, customer: s.customer, account: s.account, qty: s.qty, price: s.price, servedBy: s.served_by || '' }));
       state.creditSales = creditSales.map(c => ({
         id: c.id, receiptId: c.receipt_id, date: c.date, customer: c.customer, item: c.item,
-        qty: c.qty, price: c.price, total: c.total, paid: c.paid, remaining: c.remaining,
+        qty: c.qty, price: c.price, total: c.total, paid: c.paid, remaining: c.remaining, servedBy: c.served_by || '',
         payments: (c.payments || []).map(p => ({ id: p.id, date: p.date, amount: p.amount, account: p.account }))
       }));
       state.expenses = expenses.map(e => ({ id: e.id, name: e.name, amount: e.amount, date: e.date, category: e.category, account: e.account, item: e.item || '', qty: e.qty || 0, has_receipt_img: !!e.has_receipt_img }));
@@ -4497,7 +4510,7 @@
     dayCreditPayments.forEach(p => history.push({ cat: 'Credit Repayment', desc: `Debt Repayment from ${p.customer} (${p.item})`, acc: accountLabels[p.account || 'cash'], amt: Number(p.amount), isPlus: true }));
     dayPurchases.forEach(p => history.push({ cat: 'Purchases (General)', desc: `${p.item} (x${p.qty}) - Supplier: ${p.supplier || '—'}`, acc: accountLabels[p.account || 'cash'], amt: p.qty * p.cost, isPlus: false }));
     dayExpenses.forEach(e => history.push({ cat: 'Expense', desc: `${e.name} (${e.category || 'General'})`, acc: accountLabels[e.account || 'cash'], amt: Number(e.amount), isPlus: false }));
-    dayCash.forEach(c => history.push({ cat: 'Cash Injection', desc: `${c.source} ${c.note ? '- ' + c.note : ''}`, acc: accountLabels[c.account || 'cash'], amt: Number(c.amount), isPlus: true }));
+    dayCash.forEach(c => history.push({ cat: sdIsEntry(c) ? 'Supplier deposit' : 'Cash Injection', desc: `${c.source} ${c.note ? '- ' + c.note : ''}`, acc: accountLabels[c.account || 'cash'], amt: Number(c.amount), isPlus: Number(c.amount) >= 0 }));
     dayTransfers.forEach(t => history.push({ cat: 'Transfer', desc: `From ${accountLabels[t.from]} to ${accountLabels[t.to]} ${t.note ? '- ' + t.note : ''}`, acc: 'Internal', amt: Number(t.amount), isPlus: true }));
     dayPumice.forEach(p => history.push({ cat: `Pumice ${p.type.toUpperCase()}`, desc: p.desc, acc: 'M-Pesa (Vault)', amt: p.amount, isPlus: p.type === 'sale' }));
 
@@ -4549,7 +4562,7 @@
           body: JSON.stringify({ date, customer, item, qty, price })
         });
         state.creditSales.unshift({
-          id: created.id, receiptId: created.receipt_id, date: created.date, customer: created.customer,
+          id: created.id, receiptId: created.receipt_id, date: created.date, customer: created.customer, servedBy: created.served_by || '',
           item: created.item, qty: created.qty, price: created.price, total: created.total,
           paid: created.paid, remaining: created.remaining, payments: []
         });
@@ -4750,6 +4763,18 @@
     renderAll();
   }
 
+  async function editCreditDate(creditId) {
+    const c = state.creditSales.find(x => x.id === creditId); if (!c) return;
+    const v = prompt('Date this loan was given (YYYY-MM-DD):', c.date);
+    if (v === null) return;
+    const nd = v.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(nd) || isNaN(new Date(nd + 'T00:00:00'))) { alert('Please type the date like 2026-11-20.'); return; }
+    if (nd === c.date) return;
+    try {
+      if (isServerMode()) await apiRequest('/api/credit-sales/' + creditId, { method: 'PUT', body: JSON.stringify({ date: nd }) });
+      c.date = nd; saveStateToStorage(); renderAll();
+    } catch (err) { alert(err.message || 'Could not change the date.'); }
+  }
   async function deleteCreditSale(creditId) {
     if (!confirm('Are you sure you want to delete this credit loan entry?')) return;
     if (!negGuard('delete this credit loan (its repayments would be removed)', () => tmpRemove('creditSales', c => c.id === creditId))) return;
@@ -4854,7 +4879,7 @@
           <td class="num mono green" style="font-size:12.5px;">${fmt(c.paid)}</td>
           <td class="num mono ${c.remaining > 0 ? 'red' : 'green'}" style="font-size:12.5px;">${fmt(c.remaining)}</td>
           <td></td>
-          <td style="text-align:center;"><button class="row-del" onclick="deleteCreditSale(${c.id})" title="Delete this item">✕</button></td>
+          <td style="text-align:center;"><button class="row-edit" onclick="editCreditDate(${c.id})" title="Change the date this loan was given">📅</button><button class="row-del" onclick="deleteCreditSale(${c.id})" title="Delete this item">✕</button></td>
         </tr>
       `).join('');
 
@@ -5017,7 +5042,7 @@
           <td>${reEsc(d.item)}</td>
           <td>${reEsc(d.date)}</td>
           <td>${pmPayLabel({ account: d.account, cash_part: d.cash_part, amount: d.qty * d.price })}</td>
-          <td class="num mono">${d.qty}</td>
+          <td class="num mono">${fq(d.qty)}</td>
           <td class="num mono">${fmt(d.price)}</td>
           <td class="num mono">${fmt(Math.round(d.qty * d.price * 100) / 100)}</td>
           <td style="text-align:center;"><button class="row-del" onclick="removePumiceDraftItem(${i})">✕</button></td>
@@ -5326,7 +5351,7 @@
       <div style="text-align:right;"><div class="sub">Outstanding</div><div class="mono" style="font-size:22px;font-weight:800;color:var(--amber, #f59e0b);">${f(out)}</div></div></div>
       ${all.length ? `<div class="search-filter-bar"><div class="field"><label>Search customer / pumice type</label><input type="text" placeholder="Type name..." value="${reEsc(state.pmCreditQ || '')}" oninput="state.pmCreditQ=this.value;renderPumiceCredit()"></div></div>
       <div class="table-container"><table><thead><tr><th>Date</th><th>Customer</th><th>Pumice</th><th class="num">Qty</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Action</th></tr></thead><tbody>
-      ${rows.map(c => `<tr><td>${reEsc(c.date)}</td><td><strong>${reEsc(c.customer)}</strong></td><td>${reEsc(c.item || '—')}</td><td class="num mono">${c.qty}</td><td class="num mono">${f(pmCrTotal(c))}</td><td class="num mono">${f(c.paid || 0)}</td><td class="num mono ${pmCrBal(c) > 0 ? 'red' : 'green'}">${pmCrBal(c) > 0 ? f(pmCrBal(c)) : 'Paid ✓'}</td>
+      ${rows.map(c => `<tr><td>${reEsc(c.date)}</td><td><strong>${reEsc(c.customer)}</strong></td><td>${reEsc(c.item || '—')}</td><td class="num mono">${fq(c.qty)}</td><td class="num mono">${f(pmCrTotal(c))}</td><td class="num mono">${f(c.paid || 0)}</td><td class="num mono ${pmCrBal(c) > 0 ? 'red' : 'green'}">${pmCrBal(c) > 0 ? f(pmCrBal(c)) : 'Paid ✓'}</td>
         <td>${pmCrBal(c) > 0 ? `<button class="btn btn-secondary btn-small" onclick="pmCreditPay(${c.id})">+ Pay</button> ` : ''}<button class="row-del" title="Delete" onclick="pmCreditDelete(${c.id})">✕</button></td></tr>`).join('') || '<tr class="empty-row"><td colspan="8">No matches.</td></tr>'}
       </tbody></table></div>` : '<div class="sub" style="padding:8px 0;">No credit sales yet. In "Log Pumice Sale" choose <b>Paid via → Credit (pay later)</b>.</div>'}`;
   }
@@ -5588,7 +5613,7 @@
           <td><strong>${open ? '▾' : '▸'} ${reEsc(first.desc || 'Walk-in')}</strong> <span class="muted">· ${g.rows.length} items</span></td>
           <td>${types.length ? reEsc(types.join(', ')) : '<span class="muted">—</span>'}</td>
           <td>${(() => { const m = g.rows.reduce((x, r) => x + pmMpesaPart(r), 0), c = g.rows.reduce((x, r) => x + pmCashPart(r), 0); return c === 0 ? 'M-Pesa' : m === 0 ? 'Cash' : `M-Pesa ${fmt(m)} + Cash ${fmt(c)}`; })()}</td>
-          <td class="num mono">${qty}</td>
+          <td class="num mono">${fq(qty)}</td>
           <td class="num mono">—</td>
           <td class="num mono green">+${fmt(total)}</td>
           <td style="text-align:center;" onclick="event.stopPropagation()"><button class="row-del" onclick="deletePumiceGroup(${JSON.stringify(g.key).replace(/"/g, '&quot;')})" title="Delete whole receipt">✕</button></td>
@@ -6010,7 +6035,7 @@
           <td>${l.date}</td>
           <td><span class="badge ${l.type === 'add' ? 'badge-ok' : 'badge-out'}">${l.type.toUpperCase()}</span></td>
           <td><strong>${l.item}</strong></td>
-          <td class="num mono">${l.qty}</td>
+          <td class="num mono">${fq(l.qty)}</td>
           <td class="num mono">${fmt(l.cost)}</td>
           <td>${l.comment || '—'}</td>
           <td style="text-align:center;"><button class="row-edit" onclick="editStockLog(${l.id})" title="Edit">✏</button><button class="row-del" onclick="deleteStockLog(${l.id})">✕</button></td>
@@ -6085,7 +6110,7 @@
       return `<tr>
         <td><strong>${it.item}</strong></td>
         <td>${it.category}</td>
-        <td class="num mono">${it.qty}</td>
+        <td class="num mono">${fq(it.qty)}</td>
         <td class="num mono">${fmt(it.cost)}</td>
         <td class="num mono">${fmt(it.total)}</td>
         <td style="text-align:center;"><button class="row-del" onclick="removeStagedPurchaseItem(${i})">✕</button></td>
@@ -6153,6 +6178,63 @@
     updatePurchaseSplitRemaining();
   }
 
+  // ---- Supplier deposits: stored as signed Cash & Transfers entries (no effect on profit) ----
+  function sdIsEntry(c){ return typeof c.source === 'string' && c.source.indexOf('Supplier deposit') === 0; }
+  function sdName(c){ const i = c.source.indexOf(': '); return i >= 0 ? c.source.slice(i + 2).trim() : ''; }
+  function sdBalances(){
+    const m = {};
+    state.cash.filter(sdIsEntry).forEach(c => { const n = sdName(c), k = n.toLowerCase(); if (!k) return; const o = m[k] || (m[k] = { name: n, bal: 0 }); o.bal -= Number(c.amount) || 0; });
+    return m;
+  }
+  function sdBalanceFor(name){ const o = sdBalances()[String(name || '').trim().toLowerCase()]; return o ? Math.round(o.bal * 100) / 100 : 0; }
+  async function sdPost(date, account, amount, source, note){
+    if (isServerMode()) {
+      const c = await apiRequest('/api/cash', { method: 'POST', body: JSON.stringify({ date, source, account, amount, note }) });
+      state.cash.unshift({ id: c.id, source: c.source, account: c.account, amount: c.amount, date: c.date, note: c.note });
+    } else state.cash.unshift({ id: nextId(), source, account, amount, date, note });
+  }
+  async function sdGive(e){
+    e.preventDefault();
+    const name = document.getElementById('sd-supplier').value.trim(), amt = Number(document.getElementById('sd-amount').value) || 0;
+    const acc = document.getElementById('sd-account').value, date = document.getElementById('sd-date').value || todayStr(), note = document.getElementById('sd-note').value.trim();
+    if (!name || amt <= 0) { alert('Enter the supplier and the amount.'); return; }
+    if (!checkFunds({ [acc]: amt }, 'this deposit')) return;
+    try { await sdPost(date, acc, -amt, 'Supplier deposit: ' + name, note); }
+    catch (err) { alert('Could not save to server: ' + (err.message || 'unknown error')); return; }
+    document.getElementById('sd-amount').value = ''; document.getElementById('sd-note').value = '';
+    saveStateToStorage(); renderAll();
+  }
+  async function sdRefund(name){
+    const bal = sdBalanceFor(name); if (bal <= 0) return;
+    const v = prompt(name + ' still holds ' + fmt(bal) + ' of your deposit.\nHow much did they give back?', String(bal)); if (v === null) return;
+    const amt = Number(v) || 0; if (amt <= 0 || amt > bal + 0.005) { alert('Enter an amount between 1 and ' + bal + '.'); return; }
+    const acc = (prompt('Which account did it come back into? (cash, mpesa, pochi or moneybox)', 'cash') || '').trim().toLowerCase();
+    if (!['cash', 'mpesa', 'pochi', 'moneybox'].includes(acc)) { alert('Please type cash, mpesa, pochi or moneybox.'); return; }
+    try { await sdPost(todayStr(), acc, amt, 'Supplier deposit refund: ' + name, 'Refunded by supplier'); }
+    catch (err) { alert('Could not save: ' + (err.message || 'error')); return; }
+    saveStateToStorage(); renderAll();
+  }
+  function sdPurchaseHint(){
+    const wrap = document.getElementById('p-usedep-wrap'); if (!wrap) return;
+    const name = (document.getElementById('p-supplier').value || '').trim(), bal = name ? sdBalanceFor(name) : 0;
+    wrap.style.display = bal > 0 ? '' : 'none';
+    const lbl = document.getElementById('p-usedep-lbl'); if (lbl) lbl.textContent = 'Use supplier deposit (' + fmt(bal) + ' available)';
+    if (!(bal > 0)) { const cb = document.getElementById('p-usedep'); if (cb) cb.checked = false; }
+  }
+  function renderSupplierDeposits(){
+    const el = document.getElementById('sd-body'); if (!el) return;
+    const dl = document.getElementById('sd-supplier-list');
+    if (dl) { const names = new Set(); state.purchases.forEach(p => p.supplier && names.add(p.supplier)); Object.values(sdBalances()).forEach(o => names.add(o.name)); dl.innerHTML = [...names].sort().map(n => `<option value="${reEsc(n)}">`).join(''); }
+    const dt = document.getElementById('sd-date'); if (dt && !dt.value) dt.value = todayStr();
+    const rows = Object.values(sdBalances()).sort((a, b) => b.bal - a.bal);
+    const hist = state.cash.filter(sdIsEntry).slice(0, 8);
+    el.innerHTML = (rows.length ? `<div class="table-container"><table><thead><tr><th>Supplier</th><th class="num">Deposit still with them</th><th></th></tr></thead><tbody>
+      ${rows.map(o => `<tr><td><strong>${reEsc(o.name)}</strong></td><td class="num mono ${o.bal > 0.005 ? 'green' : ''}">${fmt(Math.round(o.bal * 100) / 100)}</td><td style="text-align:center;">${o.bal > 0.005 ? `<button class="btn btn-secondary btn-small" onclick="sdRefund('${reEsc(o.name).replace(/'/g, "\\'")}')">Got refund</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="sub">No supplier deposits yet.</div>')
+      + (hist.length ? `<div class="sub" style="margin-top:10px;"><b>Recent:</b> ${hist.map(c => reEsc(c.date) + ' · ' + reEsc(c.source.replace('Supplier deposit', 'Deposit')) + ' · ' + fmt(Math.abs(c.amount))).join('<br>')}</div>` : '');
+    sdPurchaseHint();
+  }
+
   async function commitPurchaseReceipt() {
     if (state.stagedPurchaseItems.length === 0) {
       alert('Please add at least one item to the purchase receipt draft.');
@@ -6171,10 +6253,18 @@
     const items = state.stagedPurchaseItems.slice();
     const receiptId = newReceiptId();
     const feeAmt = mpFeeRead('pf', purchaseMpesaBase());
+    let dep = 0, depAcc = null;
     {
       const needs = {};
       if (document.getElementById('p-split-toggle') && document.getElementById('p-split-toggle').checked) { const a0 = readSplit('p-split-', P_SPLIT_FIELDS); P_SPLIT_FIELDS.forEach(f => { needs[f] = a0[f]; }); }
       else needs[account] = purchaseReceiptTotal();
+      const ud = document.getElementById('p-usedep');
+      if (ud && ud.checked) {
+        const bal = sdBalanceFor(supplier);
+        depAcc = Object.keys(needs).sort((x, y) => (needs[y] || 0) - (needs[x] || 0))[0];
+        dep = Math.min(bal, depAcc ? needs[depAcc] : 0);
+        if (dep > 0) needs[depAcc] -= dep; else { dep = 0; depAcc = null; }
+      }
       needs.mpesa = (needs.mpesa || 0) + feeAmt;
       if (!checkFunds(needs, 'this purchase')) return;
     }
@@ -6206,7 +6296,7 @@
         alert('Could not save to server: ' + (err.message || 'unknown error'));
         return;
       }
-      try { await mpPostGeneralFee(date, supplier, feeAmt); } catch (err) { alert('Purchase saved, but the M-Pesa charge could not be saved: ' + (err.message || 'error')); }
+      try { if (dep > 0) await sdPost(date, depAcc, dep, 'Supplier deposit used: ' + supplier, 'Paid from deposit (purchase)'); await mpPostGeneralFee(date, supplier, feeAmt); } catch (err) { alert('Purchase saved, but the M-Pesa charge could not be saved: ' + (err.message || 'error')); }
       state.stagedPurchaseItems = []; { const sb = document.getElementById('p-supplier'); if (sb) sb.value = ''; }
       renderStagedPurchaseReceipt();
       resetPurchaseSplitPanel();
@@ -6236,13 +6326,13 @@
       });
     }
 
-    try { await mpPostGeneralFee(date, supplier, feeAmt); } catch (err) { alert('Purchase saved, but the M-Pesa charge could not be saved: ' + (err.message || 'error')); }
+    try { if (dep > 0) await sdPost(date, depAcc, dep, 'Supplier deposit used: ' + supplier, 'Paid from deposit (purchase)'); await mpPostGeneralFee(date, supplier, feeAmt); } catch (err) { alert('Purchase saved, but the M-Pesa charge could not be saved: ' + (err.message || 'error')); }
     state.stagedPurchaseItems = []; { const sb = document.getElementById('p-supplier'); if (sb) sb.value = ''; }
     renderStagedPurchaseReceipt();
     mpFeeReset('pf');
     saveStateToStorage();
     renderAll();
-    alert('Purchase receipt submitted successfully!' + (feeAmt > 0 ? ' M-Pesa charge ' + fmt(feeAmt) + ' added to Expenses.' : ''));
+    alert('Purchase receipt submitted successfully!' + (dep > 0 ? ' ' + fmt(dep) + ' was paid from the supplier deposit.' : '') + (feeAmt > 0 ? ' M-Pesa charge ' + fmt(feeAmt) + ' added to Expenses.' : ''));
   }
 
   const DRAFT_SALES_KEY = 'kray_draft_sales_items';
@@ -6300,7 +6390,7 @@
       tot += it.total;
       return `<tr>
         <td><strong>${it.item}</strong></td>
-        <td class="num mono">${it.qty}</td>
+        <td class="num mono">${fq(it.qty)}</td>
         <td class="num mono">${fmt(it.price)}</td>
         <td class="num mono">${fmt(it.total)}</td>
         <td style="text-align:center;"><button class="row-del" onclick="removeStagedSaleItem(${i})">✕</button></td>
@@ -6377,7 +6467,7 @@
                 body: JSON.stringify({ receipt_id: receiptId, date, customer, item: it.item, qty: pt.qty, price: it.price })
               });
               state.creditSales.unshift({
-                id: created.id, receiptId: created.receipt_id, date: created.date, customer: created.customer,
+                id: created.id, receiptId: created.receipt_id, date: created.date, customer: created.customer, servedBy: created.served_by || '',
                 item: created.item, qty: created.qty, price: created.price, total: created.total,
                 paid: created.paid, remaining: created.remaining, payments: []
               });
@@ -6393,7 +6483,7 @@
               method: 'POST',
               body: JSON.stringify({ receipt_id: receiptId, date, item: it.item, customer, account: pt.account, qty: pt.qty, price: it.price })
             });
-            state.sales.unshift({ id: created.id, receiptId: created.receipt_id, date: created.date, item: created.item, customer: created.customer, account: created.account, qty: created.qty, price: created.price });
+            state.sales.unshift({ id: created.id, receiptId: created.receipt_id, servedBy: created.served_by || '', date: created.date, item: created.item, customer: created.customer, account: created.account, qty: created.qty, price: created.price });
           } else {
             state.sales.unshift({ id: nextId(), receiptId, date, item: it.item, customer, account: pt.account, qty: pt.qty, price: it.price });
           }
@@ -6410,7 +6500,7 @@
       resetSalesSplitPanel();
       saveStateToStorage();
       renderAll();
-      openReceiptModal({ receiptId, date, customer, account: 'split', splitBreakdown, items: committed });
+      openReceiptModal({ receiptId, date, customer, account: 'split', splitBreakdown, items: committed, servedBy: curUserName() });
       return;
     }
 
@@ -6426,7 +6516,7 @@
               body: JSON.stringify({ receipt_id: receiptId, date, customer, item: it.item, qty: it.qty, price: it.price })
             });
             state.creditSales.unshift({
-              id: created.id, receiptId: created.receipt_id, date: created.date, customer: created.customer,
+              id: created.id, receiptId: created.receipt_id, date: created.date, customer: created.customer, servedBy: created.served_by || '',
               item: created.item, qty: created.qty, price: created.price, total: created.total,
               paid: created.paid, remaining: created.remaining, payments: []
             });
@@ -6453,7 +6543,7 @@
       saveStateToStorage();
       renderAll();
 
-      openReceiptModal({ receiptId, date, customer, account, items: committedItems });
+      openReceiptModal({ receiptId, date, customer, account, items: committedItems, servedBy: curUserName() });
     } else {
       const receiptId = newReceiptId();
       const committedItems = [];
@@ -6465,7 +6555,7 @@
               method: 'POST',
               body: JSON.stringify({ receipt_id: receiptId, date, item: it.item, customer, account, qty: it.qty, price: it.price })
             });
-            state.sales.unshift({ id: created.id, receiptId: created.receipt_id, date: created.date, item: created.item, customer: created.customer, account: created.account, qty: created.qty, price: created.price });
+            state.sales.unshift({ id: created.id, receiptId: created.receipt_id, servedBy: created.served_by || '', date: created.date, item: created.item, customer: created.customer, account: created.account, qty: created.qty, price: created.price });
             committedItems.push({ item: it.item, qty: it.qty, price: it.price, total: it.qty * it.price });
           }
         } catch (err) {
@@ -6485,7 +6575,7 @@
       saveStateToStorage();
       renderAll();
 
-      openReceiptModal({ receiptId, date, customer, account, items: committedItems });
+      openReceiptModal({ receiptId, date, customer, account, items: committedItems, servedBy: curUserName() });
     }
   }
 
@@ -6516,7 +6606,7 @@
       });
       openReceiptModal({
         receiptId: sale.receiptId, date: sale.date, customer: sale.customer, account: 'split',
-        splitBreakdown: breakdown, items: [...byItem.values()]
+        splitBreakdown: breakdown, items: [...byItem.values()], servedBy: sale.servedBy || (group[0] && group[0].servedBy) || ''
       });
       return;
     }
@@ -6525,7 +6615,7 @@
       receiptId: sale.receiptId || sale.id,
       date: sale.date,
       customer: sale.customer,
-      account: sale.account,
+      account: sale.account, servedBy: sale.servedBy || '',
       items: group.map(s => ({ item: s.item, qty: s.qty, price: s.price, total: s.qty * s.price }))
     });
   }
@@ -6550,7 +6640,7 @@
     const rows = data.items.map(it => `
       <tr>
         <td>${it.item}</td>
-        <td class="num">${it.qty}</td>
+        <td class="num">${fq(it.qty)}</td>
         <td class="num">${Number(it.price).toLocaleString()}</td>
         <td class="num">${Number(it.total).toLocaleString()}</td>
       </tr>`).join('');
@@ -6563,6 +6653,7 @@
       <div class="rp-meta-row"><span>Receipt No.</span><span>${receiptNumber(data.receiptId)}</span></div>
       <div class="rp-meta-row"><span>Date</span><span>${data.date}</span></div>
       <div class="rp-meta-row"><span>Customer</span><span>${data.customer || 'Walk-in'}</span></div>
+      ${data.servedBy ? `<div class="rp-meta-row"><span>Served by</span><span>${reEsc(data.servedBy)}</span></div>` : ''}
       ${(data.splitBreakdown && data.splitBreakdown.length) ? data.splitBreakdown.map(p => `<div class="rp-meta-row"><span>Paid via ${p.label}</span><span>${fmt(p.amount)}</span></div>`).join('') : `<div class="rp-meta-row"><span>Paid Via</span><span>${accountLabels[data.account || 'cash']}</span></div>`}
       <hr class="rp-divider">
       <table>
@@ -6573,7 +6664,7 @@
       </table>
       <hr class="rp-divider">
       <div class="rp-footer">
-        Thank you for your business!<br>
+        <b>${reEsc(receiptBusinessName())}</b><br>Thank you for your business!<br>
         Goods sold are recorded on this receipt.<br>
         Generated via K-Ray Enterprise
       </div>
@@ -6595,6 +6686,8 @@
     currentReceiptData = null;
   }
 
+  function fq(q){ const n = Number(q); return isFinite(n) ? String(Math.round(n * 100) / 100) : String(q); }
+  function curUserName() { return (state.currentUser && state.currentUser.name) || ''; }
   function receiptWidthPct() { let v = 72; try { v = Number(localStorage.getItem('kray_receipt_w')) || 72; } catch (e) {} return Math.min(100, Math.max(40, v)); }
   function receiptWidthAdjust(d) {
     let v = receiptWidthPct() + d; v = Math.min(100, Math.max(40, v));
@@ -6642,7 +6735,7 @@
   .rp-business{font-size:15px !important;}
   .rp-tag{font-size:9px !important;}
   table{table-layout:fixed;width:100%;}
-  th{letter-spacing:0 !important;white-space:nowrap;font-size:10px !important;}
+  th{letter-spacing:0 !important;white-space:nowrap;font-size:9px !important;}
   th,td{padding-left:1px;padding-right:1px;word-wrap:break-word;overflow-wrap:anywhere;font-size:11px !important;}
   td:first-child{padding-right:3px;}
   .rp-meta-row{gap:6px;font-size:11px !important;}
@@ -6660,8 +6753,8 @@
 
   function receiptText(d) {
     const total = d.items.reduce((t, it) => t + it.total, 0);
-    const lines = d.items.map(it => `• ${it.item} — ${it.qty} × ${fmt(it.price)} = ${fmt(it.total)}`);
-    return [`*${receiptBusinessName()}*`, `Receipt ${receiptNumber(d.receiptId)} · ${d.date}`, `Customer: ${d.customer || 'Walk-in'}`, '', ...lines, '', `*TOTAL: ${fmt(total)}*`,
+    const lines = d.items.map(it => `• ${it.item} — ${fq(it.qty)} × ${fmt(it.price)} = ${fmt(it.total)}`);
+    return [`*${receiptBusinessName()}*`, `Receipt ${receiptNumber(d.receiptId)} · ${d.date}`, `Customer: ${d.customer || 'Walk-in'}`, ...(d.servedBy ? ['Served by: ' + d.servedBy] : []), '', ...lines, '', `*TOTAL: ${fmt(total)}*`,
       ...((d.splitBreakdown && d.splitBreakdown.length) ? d.splitBreakdown.map(p => `Paid via ${p.label}: ${fmt(p.amount)}`) : []), '', 'Thank you for your business!'].join('\n');
   }
   function whatsappReceipt() {
@@ -6975,7 +7068,7 @@
         <td style="padding-left:28px;">${p.item}</td>
         <td></td>
         <td>${accountLabels[p.account || 'cash']}</td>
-        <td class="num mono">${p.qty}</td>
+        <td class="num mono">${fq(p.qty)}</td>
         <td class="num mono">${fmt(p.cost)}</td>
         <td class="num mono">${fmt(p.qty * p.cost)}</td>
         <td style="text-align:center;"><button class="row-edit" onclick="editPurchase(${p.id})" title="Edit">✏</button><button class="row-del" onclick="deletePurchase(${p.id})">✕</button></td>
@@ -7739,7 +7832,7 @@
         <td style="padding-left:28px;">${r.item}</td>
         <td></td>
         <td>${accountLabels[r.account || 'cash']}</td>
-        <td class="num mono">${r.qty}</td>
+        <td class="num mono">${fq(r.qty)}</td>
         <td class="num mono">${fmt(r.price)}</td>
         <td class="num mono green">${fmt(r.qty * r.price)}</td>
         <td style="text-align:center; white-space:nowrap;">
@@ -8515,7 +8608,7 @@
       topSalesBody.innerHTML = `<tr class="empty-row"><td colspan="3">No sales in ${monthLabel}.</td></tr>`;
     } else {
       topSalesBody.innerHTML = topSales.slice(0, 5).map(x => `
-        <tr><td><strong>${x.item}</strong></td><td class="num mono">${x.qty}</td><td class="num mono green">${fmt(x.total)}</td></tr>
+        <tr><td><strong>${x.item}</strong></td><td class="num mono">${fq(x.qty)}</td><td class="num mono green">${fmt(x.total)}</td></tr>
       `).join('');
     }
 
@@ -8533,7 +8626,7 @@
       topPurchasesBody.innerHTML = `<tr class="empty-row"><td colspan="3">No purchases in ${monthLabel}.</td></tr>`;
     } else {
       topPurchasesBody.innerHTML = topPurchases.slice(0, 5).map(x => `
-        <tr><td><strong>${x.item}</strong></td><td class="num mono">${x.qty}</td><td class="num mono">${fmt(x.total)}</td></tr>
+        <tr><td><strong>${x.item}</strong></td><td class="num mono">${fq(x.qty)}</td><td class="num mono">${fmt(x.total)}</td></tr>
       `).join('');
     }
 
@@ -8549,7 +8642,7 @@
         return `<tr>
           <td class="mono" style="color:var(--text-dim);">${idx + 1}</td>
           <td><strong>${x.item}</strong></td>
-          <td class="num mono">${x.qty} units</td>
+          <td class="num mono">${fq(x.qty)} units</td>
           <td>
             <div style="background:var(--panel-alt); border-radius:4px; height:8px; width:100%; overflow:hidden;">
               <div style="background:var(--cyan); height:100%; width:${perc}%;"></div>
@@ -8793,12 +8886,12 @@
     const recentSales = state.sales.slice(0, 5);
     const rsBody = document.getElementById('ov-recent-sales');
     if(recentSales.length === 0) rsBody.innerHTML = '<tr class="empty-row"><td colspan="3">No sales logged yet.</td></tr>';
-    else rsBody.innerHTML = recentSales.map(s => `<tr><td><strong>${s.item}</strong></td><td class="num mono">${s.qty}</td><td class="num mono green">${fmt(s.qty*s.price)}</td></tr>`).join('');
+    else rsBody.innerHTML = recentSales.map(s => `<tr><td><strong>${s.item}</strong></td><td class="num mono">${fq(s.qty)}</td><td class="num mono green">${fmt(s.qty*s.price)}</td></tr>`).join('');
 
     const recentPurchases = state.purchases.slice(0, 5);
     const rpBody = document.getElementById('ov-recent-purchases');
     if(recentPurchases.length === 0) rpBody.innerHTML = '<tr class="empty-row"><td colspan="3">No purchases logged yet.</td></tr>';
-    else rpBody.innerHTML = recentPurchases.map(p => `<tr><td><strong>${p.item}</strong></td><td class="num mono">${p.qty}</td><td class="num mono">${fmt(p.qty*p.cost)}</td></tr>`).join('');
+    else rpBody.innerHTML = recentPurchases.map(p => `<tr><td><strong>${p.item}</strong></td><td class="num mono">${fq(p.qty)}</td><td class="num mono">${fmt(p.qty*p.cost)}</td></tr>`).join('');
 
     renderOverviewTopBuyers();
     renderProfitSpreadsheet();
@@ -9206,6 +9299,7 @@
     renderProductCatalog();
     renderInventory();
     renderPurchases();
+    renderSupplierDeposits();
     renderSales();
     renderCreditSales();
     renderExpenses();
