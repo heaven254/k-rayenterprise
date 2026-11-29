@@ -4763,6 +4763,46 @@
     renderAll();
   }
 
+  function editCreditDates(customer) {
+    const items = state.creditSales.filter(c => c.customer === customer).sort((a, b) => (a.date < b.date ? 1 : -1));
+    if (!items.length) return;
+    let ov = document.getElementById('credit-dates-modal'); if (ov) ov.remove();
+    ov = document.createElement('div'); ov.id = 'credit-dates-modal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px;';
+    ov.innerHTML = `<div style="background:var(--panel, #fff);color:var(--text, #111);border-radius:14px;max-width:520px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.4);">
+      <div style="padding:14px 16px;border-bottom:1px solid var(--line-soft, #ddd);"><b>Change dates — ${reEsc(customer)}</b><div class="sub">${items.length} item${items.length > 1 ? 's' : ''}. Tick the ones to change, pick the new date, then Save.</div></div>
+      <div style="padding:12px 16px;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+        <div class="field" style="margin:0;"><label>New date</label><input type="date" id="cd-new" value="${todayStr()}"></div>
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer;"><input type="checkbox" id="cd-all" checked onchange="document.querySelectorAll('.cd-chk').forEach(x => x.checked = this.checked)"> Select all</label>
+      </div>
+      <div style="overflow:auto;padding:0 16px 8px;flex:1;">
+        ${items.map(c => `<label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dotted var(--line-soft, #ddd);font-size:13px;cursor:pointer;"><input type="checkbox" class="cd-chk" value="${c.id}" checked> <span style="flex:1;">${reEsc(c.date)} — ${reEsc(c.item)} (Qty ${fq(c.qty)})</span><span class="mono">${fmt(c.total)}</span></label>`).join('')}
+      </div>
+      <div style="padding:12px 16px;border-top:1px solid var(--line-soft, #ddd);display:flex;gap:10px;justify-content:flex-end;">
+        <button class="btn btn-secondary" onclick="document.getElementById('credit-dates-modal').remove()">Cancel</button>
+        <button class="btn" id="cd-save" onclick="saveCreditDates()">Save dates</button>
+      </div></div>`;
+    document.body.appendChild(ov);
+  }
+  async function saveCreditDates() {
+    const nd = document.getElementById('cd-new').value;
+    const ids = [...document.querySelectorAll('.cd-chk:checked')].map(x => Number(x.value));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(nd)) { alert('Pick the new date.'); return; }
+    if (!ids.length) { alert('Tick at least one item.'); return; }
+    const btn = document.getElementById('cd-save'); btn.disabled = true; btn.textContent = 'Saving…';
+    let done = 0, failed = '';
+    for (const id of ids) {
+      const c = state.creditSales.find(x => x.id === id); if (!c) continue;
+      if (c.date === nd) { done++; continue; }
+      try {
+        if (isServerMode()) await apiRequest('/api/credit-sales/' + id, { method: 'PUT', body: JSON.stringify({ date: nd }) });
+        c.date = nd; done++;
+      } catch (err) { failed = err.message || 'error'; break; }
+    }
+    saveStateToStorage(); renderAll();
+    const m = document.getElementById('credit-dates-modal'); if (m) m.remove();
+    alert(failed ? 'Changed ' + done + ' of ' + ids.length + ' items. Stopped: ' + failed : 'Date changed for ' + done + ' item' + (done > 1 ? 's' : '') + '.');
+  }
   async function editCreditDate(creditId) {
     const c = state.creditSales.find(x => x.id === creditId); if (!c) return;
     const v = prompt('Date this loan was given (YYYY-MM-DD):', c.date);
@@ -4879,7 +4919,7 @@
           <td class="num mono green" style="font-size:12.5px;">${fmt(c.paid)}</td>
           <td class="num mono ${c.remaining > 0 ? 'red' : 'green'}" style="font-size:12.5px;">${fmt(c.remaining)}</td>
           <td></td>
-          <td style="text-align:center;"><button class="row-edit" onclick="editCreditDate(${c.id})" title="Change the date this loan was given">📅</button><button class="row-del" onclick="deleteCreditSale(${c.id})" title="Delete this item">✕</button></td>
+          <td style="text-align:center;"><button class="row-edit" onclick="editCreditDate(${c.id})" title="Edit the date of this item">✏</button><button class="row-del" onclick="deleteCreditSale(${c.id})" title="Delete this item">✕</button></td>
         </tr>
       `).join('');
 
@@ -4896,6 +4936,7 @@
           <td class="num mono ${g.remaining > 0 ? 'red' : 'green'}"><strong>${fmt(g.remaining)}</strong></td>
           <td>${statusBadge}</td>
           <td style="text-align:center;">
+            <button class="row-edit" onclick="editCreditDates('${g.customer.replace(/'/g, "\\'")}')" title="Edit dates (all items at once)">✏</button>
             ${!isPaid ? `
               <button class="btn btn-secondary btn-small user-action" onclick="recordCustomerRepayment('${g.customer.replace(/'/g, "\\'")}')" style="padding:4px 8px; font-size:11px;">+ Pay</button>
               <button class="btn btn-primary btn-small" onclick="markCustomerAsFullyPaid('${g.customer.replace(/'/g, "\\'")}')" style="padding:4px 8px; font-size:11px;">Mark Paid</button>
@@ -5565,7 +5606,7 @@
       el.innerHTML = rows.length
         ? `<div style="font-size:12px;letter-spacing:.08em;color:var(--text-muted);text-transform:uppercase;">${label} · ${parts.join(' · ')}</div>
            <div style="font-size:30px;font-weight:800;color:var(--green);margin:4px 0;font-family:var(--mono);">${fmt(mainAmt)}</div>
-           <div style="font-size:13px;color:var(--text-muted);">${rows.length} record${rows.length !== 1 ? 's' : ''} · ${units} units · avg ${fmt(avg)} each${extraHtml || ''}</div>`
+           <div style="font-size:13px;color:var(--text-muted);">${rows.length} record${rows.length !== 1 ? 's' : ''} · ${fq(units)} units · avg ${fmt(avg)} each${extraHtml || ''}</div>`
         : `<div style="font-size:12px;letter-spacing:.08em;color:var(--text-muted);text-transform:uppercase;">${label} · ${parts.join(' · ')}</div>
            <div style="font-size:18px;font-weight:700;color:var(--text-muted);margin-top:4px;">No records match.</div>`;
     }
@@ -6000,13 +6041,13 @@
 
       let badge = '<span class="badge badge-ok">In Stock</span>';
       if(stock <= 0){ badge = '<span class="badge badge-out">Out of Stock</span>'; outOfStockNames.push(k); }
-      else if(stock < 10){ badge = '<span class="badge badge-low">Low Stock</span>'; lowStockNames.push(`${k} (${stock} left)`); }
+      else if(stock < 10){ badge = '<span class="badge badge-low">Low Stock</span>'; lowStockNames.push(`${k} (${fq(stock)} left)`); }
 
       html += `<tr>
         <td><strong>${k}</strong></td>
-        <td class="num mono">${it.purchased}</td>
-        <td class="num mono">${it.sold}${it.lost ? ' <span class="sub" title="damaged / lost">(+' + it.lost + ' lost)</span>' : ''}</td>
-        <td class="num mono"><strong>${stock}</strong></td>
+        <td class="num mono">${fq(it.purchased)}</td>
+        <td class="num mono">${fq(it.sold)}${it.lost ? ' <span class="sub" title="damaged / lost">(+' + fq(it.lost) + ' lost)</span>' : ''}</td>
+        <td class="num mono"><strong>${fq(stock)}</strong></td>
         <td class="num mono">${fmt(avgCost)}</td>
         <td class="num mono">${fmt(stockVal)}</td>
         <td>${badge}</td>
@@ -8866,7 +8907,7 @@
 
     document.getElementById('ov-revenue').textContent = fmt(totalGenSales);
     document.getElementById('ov-purchases').textContent = fmt(totalGenPurchases);
-    document.getElementById('ov-stock').textContent = `${totalStockUnits} units`;
+    document.getElementById('ov-stock').textContent = `${fq(totalStockUnits)} units`;
     document.getElementById('ov-stock-value').textContent = `Valued at ${fmt(totalStockValue)}`;
     document.getElementById('ov-expenses').textContent = fmt(totalGenExpenses);
     document.getElementById('ov-credit-loan').textContent = fmt(totalCreditSalesOutstanding);
