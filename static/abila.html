@@ -1681,7 +1681,7 @@
 
         <div class="card">
           <div class="card-head">
-            <div><h3>Log Pumice Purchase</h3><div class="sub">Stock purchases deducted directly from M-Pesa</div></div>
+            <div><h3>Log Pumice Purchase</h3><div class="sub">Stock purchases — pay from M-Pesa, Cash or both</div></div>
           </div>
           <form class="inline-form" onsubmit="addPumicePurchase(event)">
             <div class="field"><label>Vendor / Note</label><input type="text" id="pm-p-desc" placeholder="e.g. Quarry batch / Freight" required></div>
@@ -1689,6 +1689,7 @@
             <div class="field small"><label>Date</label><input type="date" id="pm-p-date" required></div>
             <div class="field small"><label>Qty</label><input type="number" id="pm-p-qty" min="0.01" step="0.01" value="1" required oninput="ppfSync()"></div>
             <div class="field small"><label>Price each (KSh)</label><input type="number" id="pm-p-price" min="0" step="0.01" required oninput="ppfSync()"></div>
+            <div class="field small" ><label>Paid via</label><select id="pm-p-account" onchange="pmPayToggle('p')" style="background:var(--panel-alt);border:1px solid var(--line);color:var(--text);padding:11px 13px;border-radius:8px;"><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="split">Split (M-Pesa + Cash)</option></select></div><div class="field small hidden" id="pm-p-cashpart-box"><label>Cash part (KSh)</label><input type="number" id="pm-p-cashpart" min="0" step="0.01" placeholder="rest is M-Pesa" oninput="pmPayToggle('p')"></div>
 <div class="field" id="ppf-box" style="display:none;"><label style="display:flex;gap:8px;align-items:center;text-transform:none;cursor:pointer;"><input type="checkbox" id="ppf-on" checked onchange="mpFeeToggle('ppf')"> Add M-Pesa charge (KSh)</label><input type="number" id="ppf-amt" min="0" step="any" oninput="this.dataset.manual='1'"><div class="sub" id="ppf-hint" style="font-size:11px;">Send Money charge. Set to 0 if you paid by Till/Paybill (free).</div></div>
           <button type="submit" class="btn btn-secondary" style="height:41px; margin-top: auto;">+ Log Pumice Purchase</button>
           </form>
@@ -1698,7 +1699,7 @@
       <div class="two-col">
         <div class="card">
           <div class="card-head">
-            <div><h3>Log Pumice Expense</h3><div class="sub">Operating costs deducted directly from M-Pesa</div></div>
+            <div><h3>Log Pumice Expense</h3><div class="sub">Operating costs — pay from M-Pesa, Cash or both</div></div>
           </div>
           <form class="inline-form" onsubmit="addPumiceExpense(event)">
             <div class="field"><label>Kind of expense</label>
@@ -1712,6 +1713,7 @@
             <div class="field small" id="pm-e-plain-box"><label>Amount (KSh)</label><input type="number" id="pm-e-amount" min="0" step="0.01" oninput="pefSync()"></div>
             <div class="field hidden" id="pm-e-type-box"><label>Pumice Type</label><select id="pm-e-type" onchange="onPumiceTypeChange(this)" style="background:var(--panel-alt);border:1px solid var(--line);color:var(--text);padding:11px 13px;border-radius:8px;"></select></div>
             <div class="field small hidden" id="pm-e-qty-box"><label>Qty lost</label><input type="number" id="pm-e-qty" min="0.01" step="0.01" value="1"></div>
+            <div id="pm-e-pay-wrap" style="display:contents;"><div class="field small" ><label>Paid via</label><select id="pm-e-account" onchange="pmPayToggle('e')" style="background:var(--panel-alt);border:1px solid var(--line);color:var(--text);padding:11px 13px;border-radius:8px;"><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="split">Split (M-Pesa + Cash)</option></select></div><div class="field small hidden" id="pm-e-cashpart-box"><label>Cash part (KSh)</label><input type="number" id="pm-e-cashpart" min="0" step="0.01" placeholder="rest is M-Pesa" oninput="pmPayToggle('e')"></div></div>
             <div class="field small hidden" id="pm-e-unit-box"><label>Cost each (KSh)</label><input type="number" id="pm-e-unit" min="0" step="0.01"></div>
 <div class="field" id="pef-box" style="display:none;"><label style="display:flex;gap:8px;align-items:center;text-transform:none;cursor:pointer;"><input type="checkbox" id="pef-on" checked onchange="mpFeeToggle('pef')"> Add M-Pesa charge (KSh)</label><input type="number" id="pef-amt" min="0" step="any" oninput="this.dataset.manual='1'"><div class="sub" id="pef-hint" style="font-size:11px;">Send Money charge. Set to 0 if you paid by Till/Paybill (free).</div></div>
           <button type="submit" class="btn btn-secondary" style="height:41px; margin-top: auto;">+ Log Pumice Expense</button>
@@ -2135,7 +2137,8 @@
             <table>
               <thead><tr><th>Item</th><th>Category</th><th class="num">Qty</th><th class="num">Unit Cost</th><th class="num">Total</th><th></th></tr></thead>
               <tbody id="p-receipt-body"><tr class="empty-row"><td colspan="6">No items added to current receipt yet.</td></tr></tbody>
-              <tfoot><tr><td colspan="4">Receipt Total</td><td class="num" id="p-receipt-total">KSh 0</td><td></td></tr></tfoot>
+              <tfoot><tr><td colspan="4" style="text-align:right;">Discount received (KSh)</td><td class="num"><input type="number" id="p-discount" min="0" step="any" placeholder="0" oninput="renderStagedPurchaseReceipt()" style="width:90px;text-align:right;"></td><td></td></tr>
+              <tr><td colspan="4">Receipt Total</td><td class="num" id="p-receipt-total">KSh 0</td><td></td></tr></tfoot>
             </table>
           </div>
 
@@ -2244,7 +2247,8 @@
             <table>
               <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Total</th><th></th></tr></thead>
               <tbody id="s-receipt-body"><tr class="empty-row"><td colspan="5">No items added to current receipt yet.</td></tr></tbody>
-              <tfoot><tr><td colspan="3">Receipt Total</td><td class="num" id="s-receipt-total">KSh 0</td><td></td></tr></tfoot>
+              <tfoot><tr><td colspan="3" style="text-align:right;">Discount allowed (KSh)</td><td class="num"><input type="number" id="s-discount" min="0" step="any" placeholder="0" oninput="renderStagedSalesReceipt()" style="width:90px;text-align:right;"></td><td></td></tr>
+              <tr><td colspan="3">Receipt Total</td><td class="num" id="s-receipt-total">KSh 0</td><td></td></tr></tfoot>
             </table>
           </div>
 
@@ -4043,10 +4047,10 @@
 
       state.products = products.map(p => ({ id: p.id, name: p.name, category: p.category, cost: p.cost, price: p.price }));
       state.purchases = purchases.map(p => ({ id: p.id, receiptId: p.receipt_id, date: p.date, item: p.item, category: p.category, supplier: p.supplier, account: p.account, qty: p.qty, cost: p.cost }));
-      state.sales = sales.map(s => ({ id: s.id, receiptId: s.receipt_id, date: s.date, item: s.item, customer: s.customer, account: s.account, qty: s.qty, price: s.price, servedBy: s.served_by || '' }));
+      state.sales = sales.map(s => ({ id: s.id, receiptId: s.receipt_id, date: s.date, item: s.item, customer: s.customer, account: s.account, qty: s.qty, price: s.price, discount: s.discount || 0, servedBy: s.served_by || '' }));
       state.creditSales = creditSales.map(c => ({
         id: c.id, receiptId: c.receipt_id, date: c.date, customer: c.customer, item: c.item,
-        qty: c.qty, price: c.price, total: c.total, paid: c.paid, remaining: c.remaining, servedBy: c.served_by || '',
+        qty: c.qty, price: c.price, total: c.total, paid: c.paid, remaining: c.remaining, discount: c.discount || 0, servedBy: c.served_by || '',
         payments: (c.payments || []).map(p => ({ id: p.id, date: p.date, amount: p.amount, account: p.account }))
       }));
       state.expenses = expenses.map(e => ({ id: e.id, name: e.name, amount: e.amount, date: e.date, category: e.category, account: e.account, item: e.item || '', qty: e.qty || 0, has_receipt_img: !!e.has_receipt_img }));
@@ -4269,7 +4273,7 @@
     state.expenses.forEach(e => { if (ok(e.date) && !isWriteOff(e)) add(e.account, -(Number(e.amount) || 0)); });
     state.cash.forEach(c => { if (ok(c.date)) add(c.account, Number(c.amount) || 0); });
     state.transfers.forEach(t => { if (ok(t.date)) { const m = Number(t.amount) || 0; if (a[t.from] !== undefined) a[t.from] -= m; if (a[t.to] !== undefined) a[t.to] += m; } });
-    state.pumice.forEach(p => { if (!ok(p.date) || isPumiceWriteOff(p)) return; if (p.type === 'sale') { a.cash += pmCashPart(p); a.mpesa += pmMpesaPart(p); } else a.mpesa -= p.amount; });
+    state.pumice.forEach(p => { if (!ok(p.date) || isPumiceWriteOff(p)) return; if (p.type === 'sale') { a.cash += pmCashPart(p); a.mpesa += pmMpesaPart(p); } else { a.cash -= pmCashPart(p); a.mpesa -= pmMpesaPart(p); } });
     return a;
   }
   function btKeepKey(){ return 'kray_till_keep'; }
@@ -4488,8 +4492,8 @@
       if(accMovement[t.to]) accMovement[t.to].in += Number(t.amount || 0);
     });
     dayPumice.forEach(p => {
-      if(p.type === 'sale') accMovement.mpesa.in += p.amount;
-      else accMovement.mpesa.out += p.amount;
+      if(p.type === 'sale') { accMovement.mpesa.in += pmMpesaPart(p); accMovement.cash.in += pmCashPart(p); }
+      else { accMovement.mpesa.out += pmMpesaPart(p); accMovement.cash.out += pmCashPart(p); }
     });
 
     const accBody = document.getElementById('bt-accounts-movement-body');
@@ -5035,6 +5039,7 @@
     const qty = document.getElementById('pm-e-kind').value === 'qty';
     ['pm-e-type-box', 'pm-e-qty-box', 'pm-e-unit-box'].forEach(id => document.getElementById(id).classList.toggle('hidden', !qty));
     document.getElementById('pm-e-plain-box').classList.toggle('hidden', qty);
+    document.getElementById('pm-e-pay-wrap').style.display = qty ? 'none' : 'contents';
     document.getElementById('pm-e-desc-label').textContent = qty ? 'Reason (e.g. broken in transit)' : 'Description';
     document.getElementById('pm-e-desc').placeholder = qty ? 'e.g. Broken while loading' : 'e.g. Transport / Labor';
   }
@@ -5059,6 +5064,24 @@
     return 0;
   }
   function pmMpesaPart(p){ return Math.round(((Number(p.amount) || 0) - pmCashPart(p)) * 100) / 100; }
+  // Pay-from helpers for Pumice purchases (prefix 'p') and expenses (prefix 'e')
+  function pmPayToggle(p){
+    const v = document.getElementById('pm-' + p + '-account').value;
+    document.getElementById('pm-' + p + '-cashpart-box').classList.toggle('hidden', v !== 'split');
+    if (p === 'p') ppfSync(); else pefSync();
+  }
+  function pmPayRead(p, total){
+    const account = document.getElementById('pm-' + p + '-account').value || 'mpesa';
+    let cash_part = 0;
+    if (account === 'split') cash_part = Number(document.getElementById('pm-' + p + '-cashpart').value) || 0;
+    const cash = account === 'cash' ? total : account === 'split' ? Math.min(total, Math.max(0, cash_part)) : 0;
+    return { account, cash_part: account === 'split' ? cash_part : 0, cash, mpesa: Math.round((total - cash) * 100) / 100 };
+  }
+  function pmPayCheck(pay, total){
+    if (pay.account === 'split' && (!(pay.cash_part > 0) || !(pay.cash_part < total))) { alert('For a split payment, enter the cash part: more than 0 and less than the total (' + fmt(total) + '). The rest is M-Pesa.'); return false; }
+    return true;
+  }
+  function pmPayReset(p){ document.getElementById('pm-' + p + '-account').value = 'mpesa'; document.getElementById('pm-' + p + '-cashpart').value = ''; document.getElementById('pm-' + p + '-cashpart-box').classList.add('hidden'); }
   function pmAcctLabel(a){ return a === 'cash' ? 'Cash' : a === 'split' ? 'Split' : a === 'credit' ? 'Credit' : 'M-Pesa'; }
   function pmPayLabel(p){
     if (p.account === 'split') return `M-Pesa ${fmt(pmMpesaPart(p))} + Cash ${fmt(pmCashPart(p))}`;
@@ -5158,12 +5181,15 @@
     const date = document.getElementById('pm-p-date').value || todayStr();
     const qty = Number(document.getElementById('pm-p-qty').value) || 1;
     const price = Number(document.getElementById('pm-p-price').value) || 0;
-    if (!checkFunds({ mpesa: Math.round(qty * price * 100) / 100 + mpFeeRead('ppf', qty * price) }, 'this Pumice purchase')) return;
-    const ok = await savePumiceRecord({ date, type: 'purchase', desc, qty, amount: Math.round(qty * price * 100) / 100, item });
+    const ptotal = Math.round(qty * price * 100) / 100, ppay = pmPayRead('p', ptotal);
+    if (!pmPayCheck(ppay, ptotal)) return;
+    const pbase = ppay.mpesa;
+    if (!checkFunds({ mpesa: ppay.mpesa + mpFeeRead('ppf', pbase), cash: ppay.cash }, 'this Pumice purchase')) return;
+    const ok = await savePumiceRecord({ date, type: 'purchase', desc, qty, amount: ptotal, item, account: ppay.account, cash_part: ppay.cash_part });
     if (!ok) return;
-    const fee = mpFeeRead('ppf', qty * price);
+    const fee = mpFeeRead('ppf', pbase);
     if (fee > 0) await savePumiceRecord({ date, type: 'expense', desc: 'M-Pesa charges — ' + (desc || item), qty: 0, amount: fee, item: '' });
-    mpFeeReset('ppf');
+    mpFeeReset('ppf'); pmPayReset('p');
     document.getElementById('pm-p-desc').value = '';
     document.getElementById('pm-p-qty').value = '1';
     document.getElementById('pm-p-price').value = '';
@@ -5187,12 +5213,18 @@
       if (amt <= 0) { alert('Enter the amount.'); return; }
       body = { date, type: 'expense', desc, qty: 0, amount: amt, item: '' };
     }
-    if (!withQty && !checkFunds({ mpesa: body.amount + mpFeeRead('pef', body.amount) }, 'this Pumice expense')) return;
+    let epay = { account: 'mpesa', cash_part: 0, cash: 0, mpesa: body.amount };
+    if (!withQty) {
+      epay = pmPayRead('e', body.amount);
+      if (!pmPayCheck(epay, body.amount)) return;
+      body.account = epay.account; body.cash_part = epay.cash_part;
+      if (!checkFunds({ mpesa: epay.mpesa + mpFeeRead('pef', epay.mpesa), cash: epay.cash }, 'this Pumice expense')) return;
+    }
     const ok = await savePumiceRecord(body);
     if (!ok) return;
-    const fee = withQty ? 0 : mpFeeRead('pef', body.amount);
+    const fee = withQty ? 0 : mpFeeRead('pef', epay.mpesa);
     if (fee > 0) await savePumiceRecord({ date, type: 'expense', desc: 'M-Pesa charges — ' + desc, qty: 0, amount: fee, item: '' });
-    mpFeeReset('pef');
+    mpFeeReset('pef'); pmPayReset('e');
     document.getElementById('pm-e-desc').value = '';
     document.getElementById('pm-e-qty').value = '1';
     document.getElementById('pm-e-amount').value = '';
@@ -5528,7 +5560,7 @@
     PV.forEach(p => {
       if (isPumiceWriteOff(p)) return;
       if (p.type === 'sale') { mpesaVault += pmMpesaPart(p); }
-      else mpesaVault -= p.amount;
+      else mpesaVault -= pmMpesaPart(p);
     });
 
     const periodLabels = { weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly', alltime: 'All-Time' };
@@ -5549,7 +5581,7 @@
     document.getElementById('pm-net-profit').textContent = fmt(netProfit);
     document.getElementById('pm-margin-perc').textContent = `Margin ${margin}`;
     document.getElementById('pm-mpesa-cash').textContent = fmt(mpesaVault);
-    document.getElementById('pm-cash-hand').textContent = fmt(PV.filter(p => p.type === 'sale').reduce((a, p) => a + pmCashPart(p), 0));
+    document.getElementById('pm-cash-hand').textContent = fmt(PV.filter(p => !isPumiceWriteOff(p)).reduce((a, p) => a + (p.type === 'sale' ? pmCashPart(p) : -pmCashPart(p)), 0));
 
     const allWithdrawals = PV.filter(p => p.type === 'withdrawal');
     const totWithdrawn = allWithdrawals.reduce((s, x) => s + Number(x.amount), 0);
@@ -6158,13 +6190,33 @@
       </tr>`;
     }).join('');
 
-    totEl.textContent = fmt(tot);
+    totEl.textContent = fmt(purchaseReceiptTotal());
     updatePurchaseSplitRemaining();
   }
 
   // ---- Split allocation: walk the items in order and fill each account's
   // portion, splitting an item's quantity across accounts when needed. Keeps real
   // item names/quantities/prices so stats (profit, top selling) stay accurate. ----
+  // Discount: spread over the items in proportion to their amounts, so each row keeps
+  // qty x (net unit price). Profit, stock value and balances then just work.
+  function discValue(id, items, key){
+    const el = document.getElementById(id); let d = el ? Number(el.value) || 0 : 0;
+    const sub = items.reduce((a, it) => a + it.total, 0);
+    return Math.max(0, Math.min(Math.round(d * 100) / 100, sub));
+  }
+  function applyDiscount(items, disc, unitKey){
+    const sub = items.reduce((a, it) => a + it.total, 0);
+    if (!(disc > 0) || !(sub > 0)) return items.map(it => Object.assign({}, it, { discount: 0, orig: it[unitKey] }));
+    let left = disc;
+    return items.map((it, i) => {
+      const share = i === items.length - 1 ? left : Math.round(disc * it.total / sub * 100) / 100;
+      left = Math.round((left - share) * 100) / 100;
+      const net = Math.round((it.total - share) * 100) / 100;
+      return Object.assign({}, it, { [unitKey]: net / it.qty, total: net, discount: share, orig: it[unitKey] });
+    });
+  }
+  function discPortion(it, qtyPart){ return Math.round((it.discount || 0) * qtyPart / it.qty * 100) / 100; }
+
   function allocateSplit(items, unitKey, portions) {
     const out = [];
     const queue = portions.map(p => ({ account: p.account, left: p.amount }));
@@ -6190,7 +6242,7 @@
 
   // ---- Split payment helpers (Purchases) ----
   const P_SPLIT_FIELDS = ['pochi','mpesa','cash','moneybox'];
-  function purchaseReceiptTotal(){ return state.stagedPurchaseItems.reduce((a,it)=>a+it.total,0); }
+  function purchaseReceiptTotal(){ const sub = state.stagedPurchaseItems.reduce((a,it)=>a+it.total,0); return Math.round((sub - discValue('p-discount', state.stagedPurchaseItems)) * 100) / 100; }
   function readSplit(prefix, fields){
     const out = {}; fields.forEach(f => { const el=document.getElementById(prefix+f); out[f] = el ? (parseFloat(el.value)||0) : 0; }); return out;
   }
@@ -6291,7 +6343,8 @@
       return;
     }
 
-    const items = state.stagedPurchaseItems.slice();
+    const pDisc = discValue('p-discount', state.stagedPurchaseItems);
+    const items = applyDiscount(state.stagedPurchaseItems, pDisc, 'cost');
     const receiptId = newReceiptId();
     const feeAmt = mpFeeRead('pf', purchaseMpesaBase());
     let dep = 0, depAcc = null;
@@ -6326,11 +6379,11 @@
           if (isServerMode()) {
             const created = await apiRequest('/api/purchases', {
               method: 'POST',
-              body: JSON.stringify({ receipt_id: receiptId, date, item: it.item, category: it.category, supplier, account: pt.account, qty: pt.qty, cost: it.cost })
+              body: JSON.stringify({ receipt_id: receiptId, date, item: it.item, category: it.category, supplier, account: pt.account, qty: pt.qty, cost: it.cost, discount: discPortion(it, pt.qty) })
             });
             state.purchases.unshift({ id: created.id, receiptId: created.receipt_id, date: created.date, item: created.item, supplier: created.supplier, account: created.account, category: created.category, qty: created.qty, cost: created.cost });
           } else {
-            state.purchases.unshift({ id: nextId(), receiptId, date, item: it.item, supplier, account: pt.account, category: it.category, qty: pt.qty, cost: it.cost });
+            state.purchases.unshift({ id: nextId(), receiptId, date, item: it.item, supplier, account: pt.account, category: it.category, qty: pt.qty, cost: it.cost, discount: discPortion(it, pt.qty) });
           }
         }
       } catch (err) {
@@ -6338,7 +6391,7 @@
         return;
       }
       try { if (dep > 0) await sdPost(date, depAcc, dep, 'Supplier deposit used: ' + supplier, 'Paid from deposit (purchase)'); await mpPostGeneralFee(date, supplier, feeAmt); } catch (err) { alert('Purchase saved, but the M-Pesa charge could not be saved: ' + (err.message || 'error')); }
-      state.stagedPurchaseItems = []; { const sb = document.getElementById('p-supplier'); if (sb) sb.value = ''; }
+      state.stagedPurchaseItems = []; { const sb = document.getElementById('p-supplier'); if (sb) sb.value = ''; const pd = document.getElementById('p-discount'); if (pd) pd.value = ''; }
       renderStagedPurchaseReceipt();
       resetPurchaseSplitPanel();
       mpFeeReset('pf');
@@ -6353,7 +6406,7 @@
         for (const it of items) {
           const created = await apiRequest('/api/purchases', {
             method: 'POST',
-            body: JSON.stringify({ receipt_id: receiptId, date, item: it.item, category: it.category, supplier, account, qty: it.qty, cost: it.cost })
+            body: JSON.stringify({ receipt_id: receiptId, date, item: it.item, category: it.category, supplier, account, qty: it.qty, cost: it.cost, discount: it.discount || 0 })
           });
           state.purchases.unshift({ id: created.id, receiptId: created.receipt_id, date: created.date, item: created.item, supplier: created.supplier, account: created.account, category: created.category, qty: created.qty, cost: created.cost });
         }
@@ -6363,12 +6416,12 @@
       }
     } else {
       items.forEach(it => {
-        state.purchases.unshift({ id: nextId(), date, item: it.item, supplier, account, category: it.category, qty: it.qty, cost: it.cost });
+        state.purchases.unshift({ id: nextId(), date, item: it.item, supplier, account, category: it.category, qty: it.qty, cost: it.cost, discount: it.discount || 0 });
       });
     }
 
     try { if (dep > 0) await sdPost(date, depAcc, dep, 'Supplier deposit used: ' + supplier, 'Paid from deposit (purchase)'); await mpPostGeneralFee(date, supplier, feeAmt); } catch (err) { alert('Purchase saved, but the M-Pesa charge could not be saved: ' + (err.message || 'error')); }
-    state.stagedPurchaseItems = []; { const sb = document.getElementById('p-supplier'); if (sb) sb.value = ''; }
+    state.stagedPurchaseItems = []; { const sb = document.getElementById('p-supplier'); if (sb) sb.value = ''; const pd = document.getElementById('p-discount'); if (pd) pd.value = ''; }
     renderStagedPurchaseReceipt();
     mpFeeReset('pf');
     saveStateToStorage();
@@ -6387,7 +6440,7 @@
       const raw = localStorage.getItem(DRAFT_SALES_KEY);
       state.stagedSalesItems = raw ? JSON.parse(raw) : [];
     } catch(e){
-      state.stagedSalesItems = []; { const cb = document.getElementById('s-customer'); if (cb) cb.value = ''; }
+      state.stagedSalesItems = []; { const cb = document.getElementById('s-customer'); if (cb) cb.value = ''; const dd = document.getElementById('s-discount'); if (dd) dd.value = ''; }
     }
   }
 
@@ -6438,13 +6491,13 @@
       </tr>`;
     }).join('');
 
-    totEl.textContent = fmt(tot);
+    totEl.textContent = fmt(salesReceiptTotal());
     updateSalesSplitRemaining();
   }
 
   // ---- Split payment helpers (Sales) ----
   const S_SPLIT_FIELDS = ['pochi','mpesa','cash','moneybox','debt'];
-  function salesReceiptTotal(){ return state.stagedSalesItems.reduce((a,it)=>a+it.total,0); }
+  function salesReceiptTotal(){ const sub = state.stagedSalesItems.reduce((a,it)=>a+it.total,0); return Math.round((sub - discValue('s-discount', state.stagedSalesItems)) * 100) / 100; }
   function toggleSalesSplitPayment(){
     const on = document.getElementById('s-split-toggle').checked;
     document.getElementById('s-split-panel').classList.toggle('hidden', !on);
@@ -6484,7 +6537,8 @@
       return;
     }
 
-    const items = state.stagedSalesItems.slice();
+    const sDisc = discValue('s-discount', state.stagedSalesItems);
+    const items = applyDiscount(state.stagedSalesItems, sDisc, 'price');
 
     if (document.getElementById('s-split-toggle') && document.getElementById('s-split-toggle').checked) {
       const receiptTotal = salesReceiptTotal();
@@ -6505,7 +6559,7 @@
             if (isServerMode()) {
               const created = await apiRequest('/api/credit-sales', {
                 method: 'POST',
-                body: JSON.stringify({ receipt_id: receiptId, date, customer, item: it.item, qty: pt.qty, price: it.price })
+                body: JSON.stringify({ receipt_id: receiptId, date, customer, item: it.item, qty: pt.qty, price: it.price, discount: discPortion(it, pt.qty) })
               });
               state.creditSales.unshift({
                 id: created.id, receiptId: created.receipt_id, date: created.date, customer: created.customer, servedBy: created.served_by || '',
@@ -6522,11 +6576,11 @@
           } else if (isServerMode()) {
             const created = await apiRequest('/api/sales', {
               method: 'POST',
-              body: JSON.stringify({ receipt_id: receiptId, date, item: it.item, customer, account: pt.account, qty: pt.qty, price: it.price })
+              body: JSON.stringify({ receipt_id: receiptId, date, item: it.item, customer, account: pt.account, qty: pt.qty, price: it.price, discount: discPortion(it, pt.qty) })
             });
-            state.sales.unshift({ id: created.id, receiptId: created.receipt_id, servedBy: created.served_by || '', date: created.date, item: created.item, customer: created.customer, account: created.account, qty: created.qty, price: created.price });
+            state.sales.unshift({ id: created.id, receiptId: created.receipt_id, servedBy: created.served_by || '', discount: created.discount || 0, date: created.date, item: created.item, customer: created.customer, account: created.account, qty: created.qty, price: created.price });
           } else {
-            state.sales.unshift({ id: nextId(), receiptId, date, item: it.item, customer, account: pt.account, qty: pt.qty, price: it.price });
+            state.sales.unshift({ id: nextId(), receiptId, date, item: it.item, customer, account: pt.account, qty: pt.qty, price: it.price, discount: discPortion(it, pt.qty) });
           }
         }
         portions.forEach(p => splitBreakdown.push({ label: p.account === 'debt' ? 'Debt (Credit)' : accountLabels[p.account], amount: p.amount }));
@@ -6534,14 +6588,14 @@
         alert('Could not save to server: ' + (err.message || 'unknown error'));
         return;
       }
-      const committed = items.map(it => ({ item: it.item, qty: it.qty, price: it.price, total: it.qty * it.price }));
-      state.stagedSalesItems = []; { const cb = document.getElementById('s-customer'); if (cb) cb.value = ''; }
+      const committed = items.map(it => ({ item: it.item, qty: it.qty, price: it.orig, total: it.qty * it.orig }));
+      state.stagedSalesItems = []; { const cb = document.getElementById('s-customer'); if (cb) cb.value = ''; const dd = document.getElementById('s-discount'); if (dd) dd.value = ''; }
       renderStagedSalesReceipt();
       saveDraftSalesItems();
       resetSalesSplitPanel();
       saveStateToStorage();
       renderAll();
-      openReceiptModal({ receiptId, date, customer, account: 'split', splitBreakdown, items: committed, servedBy: curUserName() });
+      openReceiptModal({ receiptId, date, customer, account: 'split', splitBreakdown, items: committed, servedBy: curUserName(), discount: sDisc });
       return;
     }
 
@@ -6554,14 +6608,14 @@
           for (const it of items) {
             const created = await apiRequest('/api/credit-sales', {
               method: 'POST',
-              body: JSON.stringify({ receipt_id: receiptId, date, customer, item: it.item, qty: it.qty, price: it.price })
+              body: JSON.stringify({ receipt_id: receiptId, date, customer, item: it.item, qty: it.qty, price: it.price, discount: it.discount || 0 })
             });
             state.creditSales.unshift({
               id: created.id, receiptId: created.receipt_id, date: created.date, customer: created.customer, servedBy: created.served_by || '',
               item: created.item, qty: created.qty, price: created.price, total: created.total,
               paid: created.paid, remaining: created.remaining, payments: []
             });
-            committedItems.push({ item: it.item, qty: it.qty, price: it.price, total: it.qty * it.price });
+            committedItems.push({ item: it.item, qty: it.qty, price: it.orig, total: it.qty * it.orig });
           }
         } catch (err) {
           alert('Could not save to server: ' + (err.message || 'unknown error'));
@@ -6574,17 +6628,17 @@
             id: nextId(), receiptId, date, customer, item: it.item, qty: it.qty, price: it.price,
             total, paid: 0, remaining: total, payments: []
           });
-          committedItems.push({ item: it.item, qty: it.qty, price: it.price, total });
+          committedItems.push({ item: it.item, qty: it.qty, price: it.orig, total: it.qty * it.orig });
         });
       }
 
-      state.stagedSalesItems = []; { const cb = document.getElementById('s-customer'); if (cb) cb.value = ''; }
+      state.stagedSalesItems = []; { const cb = document.getElementById('s-customer'); if (cb) cb.value = ''; const dd = document.getElementById('s-discount'); if (dd) dd.value = ''; }
       renderStagedSalesReceipt();
       saveDraftSalesItems();
       saveStateToStorage();
       renderAll();
 
-      openReceiptModal({ receiptId, date, customer, account, items: committedItems, servedBy: curUserName() });
+      openReceiptModal({ receiptId, date, customer, account, items: committedItems, servedBy: curUserName(), discount: sDisc });
     } else {
       const receiptId = newReceiptId();
       const committedItems = [];
@@ -6594,10 +6648,10 @@
           for (const it of items) {
             const created = await apiRequest('/api/sales', {
               method: 'POST',
-              body: JSON.stringify({ receipt_id: receiptId, date, item: it.item, customer, account, qty: it.qty, price: it.price })
+              body: JSON.stringify({ receipt_id: receiptId, date, item: it.item, customer, account, qty: it.qty, price: it.price, discount: it.discount || 0 })
             });
-            state.sales.unshift({ id: created.id, receiptId: created.receipt_id, servedBy: created.served_by || '', date: created.date, item: created.item, customer: created.customer, account: created.account, qty: created.qty, price: created.price });
-            committedItems.push({ item: it.item, qty: it.qty, price: it.price, total: it.qty * it.price });
+            state.sales.unshift({ id: created.id, receiptId: created.receipt_id, servedBy: created.served_by || '', discount: created.discount || 0, date: created.date, item: created.item, customer: created.customer, account: created.account, qty: created.qty, price: created.price });
+            committedItems.push({ item: it.item, qty: it.qty, price: it.orig, total: it.qty * it.orig });
           }
         } catch (err) {
           alert('Could not save to server: ' + (err.message || 'unknown error'));
@@ -6605,18 +6659,18 @@
         }
       } else {
         items.forEach(it => {
-          state.sales.unshift({ id: nextId(), receiptId, date, item: it.item, customer, account, qty: it.qty, price: it.price });
-          committedItems.push({ item: it.item, qty: it.qty, price: it.price, total: it.qty * it.price });
+          state.sales.unshift({ id: nextId(), receiptId, date, item: it.item, customer, account, qty: it.qty, price: it.price, discount: it.discount || 0 });
+          committedItems.push({ item: it.item, qty: it.qty, price: it.orig, total: it.qty * it.orig });
         });
       }
 
-      state.stagedSalesItems = []; { const cb = document.getElementById('s-customer'); if (cb) cb.value = ''; }
+      state.stagedSalesItems = []; { const cb = document.getElementById('s-customer'); if (cb) cb.value = ''; const dd = document.getElementById('s-discount'); if (dd) dd.value = ''; }
       renderStagedSalesReceipt();
       saveDraftSalesItems();
       saveStateToStorage();
       renderAll();
 
-      openReceiptModal({ receiptId, date, customer, account, items: committedItems, servedBy: curUserName() });
+      openReceiptModal({ receiptId, date, customer, account, items: committedItems, servedBy: curUserName(), discount: sDisc });
     }
   }
 
@@ -6640,14 +6694,16 @@
       const debtTotal = debtParts.reduce((x, c) => x + c.total, 0);
       if (debtTotal > 0) breakdown.push({ label: 'Debt (Credit)', amount: debtTotal });
       const byItem = new Map();
+      let rcDisc = 0;
       group.concat(debtParts).forEach(r => {
-        const k = r.item + '|' + r.price;
-        const cur = byItem.get(k) || { item: r.item, qty: 0, price: r.price, total: 0 };
-        cur.qty += r.qty; cur.total += r.qty * r.price; byItem.set(k, cur);
+        const d = Number(r.discount) || 0, op = r.qty ? r.price + d / r.qty : r.price; rcDisc += d;
+        const k = r.item + '|' + op;
+        const cur = byItem.get(k) || { item: r.item, qty: 0, price: op, total: 0 };
+        cur.qty += r.qty; cur.total += r.qty * op; byItem.set(k, cur);
       });
       openReceiptModal({
         receiptId: sale.receiptId, date: sale.date, customer: sale.customer, account: 'split',
-        splitBreakdown: breakdown, items: [...byItem.values()], servedBy: sale.servedBy || (group[0] && group[0].servedBy) || ''
+        splitBreakdown: breakdown, items: [...byItem.values()], discount: rcDisc, servedBy: sale.servedBy || (group[0] && group[0].servedBy) || ''
       });
       return;
     }
@@ -6657,7 +6713,8 @@
       date: sale.date,
       customer: sale.customer,
       account: sale.account, servedBy: sale.servedBy || '',
-      items: group.map(s => ({ item: s.item, qty: s.qty, price: s.price, total: s.qty * s.price }))
+      discount: group.reduce((a, s) => a + (Number(s.discount) || 0), 0),
+      items: group.map(s => { const d = Number(s.discount) || 0, op = s.qty ? s.price + d / s.qty : s.price; return { item: s.item, qty: s.qty, price: op, total: s.qty * op }; })
     });
   }
 
@@ -6677,7 +6734,7 @@
   function buildReceiptPaperHTML(data) {
     const business = receiptBusinessName();
     const logo = receiptLogoSrc();
-    const total = data.items.reduce((s, it) => s + it.total, 0);
+    const sub = data.items.reduce((s, it) => s + it.total, 0), disc = Number(data.discount) || 0, total = sub - disc;
     const rows = data.items.map(it => `
       <tr>
         <td>${it.item}</td>
@@ -6701,7 +6758,7 @@
         <colgroup><col style="width:38%"><col style="width:12%"><col style="width:23%"><col style="width:27%"></colgroup>
         <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr class="rp-total-row"><td colspan="2">TOTAL</td><td class="num" colspan="2" style="white-space:nowrap;">${fmt(total)}</td></tr></tfoot>
+        <tfoot>${disc > 0 ? `<tr><td colspan="2">Subtotal</td><td class="num" colspan="2" style="white-space:nowrap;">${fmt(sub)}</td></tr><tr><td colspan="2">Discount</td><td class="num" colspan="2" style="white-space:nowrap;">-${fmt(disc)}</td></tr>` : ''}<tr class="rp-total-row"><td colspan="2">TOTAL</td><td class="num" colspan="2" style="white-space:nowrap;">${fmt(total)}</td></tr></tfoot>
       </table>
       <hr class="rp-divider">
       <div class="rp-footer">
@@ -6793,9 +6850,9 @@
   }
 
   function receiptText(d) {
-    const total = d.items.reduce((t, it) => t + it.total, 0);
+    const total = d.items.reduce((t, it) => t + it.total, 0) - (Number(d.discount) || 0);
     const lines = d.items.map(it => `• ${it.item} — ${fq(it.qty)} × ${fmt(it.price)} = ${fmt(it.total)}`);
-    return [`*${receiptBusinessName()}*`, `Receipt ${receiptNumber(d.receiptId)} · ${d.date}`, `Customer: ${d.customer || 'Walk-in'}`, ...(d.servedBy ? ['Served by: ' + d.servedBy] : []), '', ...lines, '', `*TOTAL: ${fmt(total)}*`,
+    return [`*${receiptBusinessName()}*`, `Receipt ${receiptNumber(d.receiptId)} · ${d.date}`, `Customer: ${d.customer || 'Walk-in'}`, ...(d.servedBy ? ['Served by: ' + d.servedBy] : []), '', ...lines, '', ...((Number(d.discount) || 0) > 0 ? [`Discount: -${fmt(d.discount)}`] : []), `*TOTAL: ${fmt(total)}*`,
       ...((d.splitBreakdown && d.splitBreakdown.length) ? d.splitBreakdown.map(p => `Paid via ${p.label}: ${fmt(p.amount)}`) : []), '', 'Thank you for your business!'].join('\n');
   }
   function whatsappReceipt() {
@@ -6935,7 +6992,7 @@
       <h3 style="margin-top:0;">Edit Pumice ${reEsc(r.type)}</h3>
       <div class="field"><label>Date</label><input type="date" id="pe-date" value="${reEsc(r.date || '')}"></div>
       <div class="field"><label>${labels[r.type] || 'Description'}</label><input type="text" id="pe-desc" value="${reEsc(r.desc || '')}"></div>
-      ${r.type === 'sale' ? `<div class="field"><label>Paid via</label><select id="pe-account"><option value="mpesa"${(r.account || 'mpesa') === 'mpesa' ? ' selected' : ''}>M-Pesa</option><option value="cash"${r.account === 'cash' ? ' selected' : ''}>Cash</option><option value="split"${r.account === 'split' ? ' selected' : ''}>Split (M-Pesa + Cash)</option></select></div>
+      ${(r.type === 'sale' || r.type === 'purchase' || (r.type === 'expense' && !r.item)) ? `<div class="field"><label>Paid via</label><select id="pe-account"><option value="mpesa"${(r.account || 'mpesa') === 'mpesa' ? ' selected' : ''}>M-Pesa</option><option value="cash"${r.account === 'cash' ? ' selected' : ''}>Cash</option><option value="split"${r.account === 'split' ? ' selected' : ''}>Split (M-Pesa + Cash)</option></select></div>
       <div class="field" id="pe-cashpart-box"${r.account === 'split' ? '' : ' style="display:none;"'}><label>Cash part (KSh) — rest is M-Pesa</label><input type="number" id="pe-cashpart" min="0" step="0.01" value="${r.account === 'split' ? (Number(r.cash_part) || 0) : ''}"></div>` : ''}
       ${hasQty ? `<div class="field"><label>Pumice type</label><select id="pe-item">${typeOpts}</select></div>
       <div class="field"><label>Quantity</label><input type="number" id="pe-qty" min="1" step="1" value="${qty}"></div>
@@ -6956,7 +7013,7 @@
       const date = $('pe-date').value;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert('Please choose a valid date.'); return; }
       const body = { date, type: r.type, desc: $('pe-desc').value.trim(), qty: r.qty, amount: r.amount, item: r.item };
-      if (r.type === 'sale' && $('pe-account')) { body.account = $('pe-account').value; body.cash_part = 0; }
+      if ($('pe-account')) { body.account = $('pe-account').value; body.cash_part = 0; }
       if (hasQty) {
         const q = parseFloat($('pe-qty').value), u = parseFloat($('pe-unit').value);
         if (!(q > 0) || !(u >= 0)) { alert('Enter a valid quantity and price.'); return; }
@@ -7469,6 +7526,7 @@
     const pmCharges = sum(state.pumice.filter(p => inR(p.date) && p.type === 'expense' && /m-?pesa charge/i.test(p.desc || '')), x => x.amount);
     const given = state.creditSales.filter(c => inR(c.date)), givenTot = sum(given, c => c.total);
     let repaid = 0; state.creditSales.forEach(c => (c.payments || []).forEach(p => { if (inR(p.date)) repaid += Number(p.amount) || 0; }));
+    const discAll = sum(sales, x => x.discount) + sum(given, c => c.discount), discRec = sum(purch, x => x.discount);
     const owedNow = sum(state.creditSales, c => c.remaining);
     const owedBy = {}; state.creditSales.forEach(c => { if (Number(c.remaining) > 0) owedBy[c.customer || 'Unknown'] = (owedBy[c.customer || 'Unknown'] || 0) + Number(c.remaining); });
     const topOwed = Object.entries(owedBy).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -7481,7 +7539,7 @@
     const pmPaid = sum(pm.filter(p => p.type === 'withdrawal'), p => p.amount);
     const pmOwed = pmTotals(state.pumice.filter(p => p.id > pmCycleStartId())).owed;
     const bal = balancesAsOf('9999-12-31', true);
-    return { from, to, totSales, totPurch, totExp, charges, pmCharges, givenTot, givenN: given.length, repaid, owedNow, topOwed, topCat, topItems, net: totSales - totPurch - totExp, pmSales, pmExp, pmPaid, pmOwed, bal, nSales: sales.length };
+    return { discAll, discRec, from, to, totSales, totPurch, totExp, charges, pmCharges, givenTot, givenN: given.length, repaid, owedNow, topOwed, topCat, topItems, net: totSales - totPurch - totExp, pmSales, pmExp, pmPaid, pmOwed, bal, nSales: sales.length };
   }
   function rpHtml(from, to){
     const r = rpData(from, to), f = v => fmt(Math.round(v * 100) / 100);
@@ -7498,6 +7556,8 @@
         ${head('Money in &amp; out')}
         ${row('Sales (' + r.nSales + ' items)', f(r.totSales))}
         ${row('Purchases (stock bought)', f(r.totPurch))}
+        ${row('&nbsp;&nbsp;discount received from suppliers', f(r.discRec))}
+        ${row('&nbsp;&nbsp;discount allowed to customers (already taken off sales)', f(r.discAll))}
         ${row('Expenses', f(r.totExp))}
         ${row('&nbsp;&nbsp;of which M-Pesa charges', f(r.charges + 0))}
         ${row('Net profit', '<span style="color:' + col + ';">' + f(r.net) + '</span>', true)}
@@ -7947,10 +8007,11 @@
     return 0;
   }
   function efSync(){ mpFeeSync('ef', expMpesaBase()); }
-  function ppfSync(){ mpFeeSync('ppf', (Number(document.getElementById('pm-p-qty').value) || 0) * (Number(document.getElementById('pm-p-price').value) || 0)); }
+  function ppfSync(){ const t = (Number(document.getElementById('pm-p-qty').value) || 0) * (Number(document.getElementById('pm-p-price').value) || 0); mpFeeSync('ppf', pmPayRead('p', t).mpesa); }
   function pefSync(){
     const plain = document.getElementById('pm-e-kind').value !== 'qty';
-    mpFeeSync('pef', plain ? Number(document.getElementById('pm-e-amount').value) || 0 : 0);
+    const a = Number(document.getElementById('pm-e-amount').value) || 0;
+    mpFeeSync('pef', plain ? pmPayRead('e', a).mpesa : 0);
   }
 
   // ---- Quantity x price helper and split payment lines for new expenses ----
@@ -8885,7 +8946,7 @@
     state.pumice.forEach(p => {
       if (isPumiceWriteOff(p)) return;
       if (p.type === 'sale') { accounts.cash += pmCashPart(p); accounts.mpesa += pmMpesaPart(p); }
-      else accounts.mpesa -= p.amount;
+      else { accounts.cash -= pmCashPart(p); accounts.mpesa -= pmMpesaPart(p); }
     });
 
     // Inventory stock calculation
