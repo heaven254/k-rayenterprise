@@ -55,6 +55,8 @@ def build_report(frm, to):
     tot_sales = _sum(sales, lambda r: r["qty"] * r["price"])
     tot_purch = _sum(purch, lambda r: r["qty"] * r["cost"])
     tot_exp = _sum(exps, lambda r: r["amount"])
+    disc_allowed = _sum(sales, lambda r: r.get("discount")) + _sum([c for c in cs_all if inr(c)], lambda r: r.get("discount"))
+    disc_received = _sum(purch, lambda r: r.get("discount"))
     is_ch = lambda s: "pesa charge" in s.lower().replace("-", "")
     charges = _sum([e for e in exps if is_ch((e["category"] or "") + " " + (e["name"] or ""))], lambda r: r["amount"])
     given = [c for c in cs_all if inr(c)]
@@ -105,17 +107,17 @@ def build_report(frm, to):
         if r["to_account"] in bal: bal[r["to_account"]] += m
     for p in pm_all:
         if wo(p): continue
+        amt = p["amount"] or 0
+        cashp = amt if p["account"] == "cash" else (min(amt, max(0, p["cash_part"] or 0)) if p["account"] == "split" else 0)
         if p["type"] == "sale":
-            amt = p["amount"] or 0
-            cashp = amt if p["account"] == "cash" else (min(amt, max(0, p["cash_part"] or 0)) if p["account"] == "split" else 0)
             bal["cash"] += cashp; bal["mpesa"] += amt - cashp
         else:
-            bal["mpesa"] -= p["amount"] or 0
+            bal["cash"] -= cashp; bal["mpesa"] -= amt - cashp
     return dict(frm=frm, to=to, tot_sales=tot_sales, tot_purch=tot_purch, tot_exp=tot_exp, charges=charges,
                 net=tot_sales - tot_purch - tot_exp, n_given=len(given), given=_sum(given, lambda c: c["total"]),
                 repaid=repaid, owed_now=owed_now, top_owed=top_owed, top_cat=top_cat, top_items=top_items,
                 pm_sales=pm_sales, pm_exp=pm_exp, pm_ch=pm_ch, pm_paid=pm_paid, pm_owed=pm_owed, bal=bal,
-                n_sales=len(sales))
+                n_sales=len(sales), disc_allowed=disc_allowed, disc_received=disc_received)
 
 
 def render(r, biz="K-Ray Enterprise"):
@@ -131,7 +133,7 @@ def render(r, biz="K-Ray Enterprise"):
 <div style="text-align:center;margin-bottom:12px;"><div style="font-size:20px;font-weight:800;">{escape(biz)}</div>
 <div style="font-size:13px;color:#4b5563;">Business report · {r["frm"]} to {r["to"]}</div></div>
 <table style="width:100%;border-collapse:collapse;">
-{head("Money in &amp; out")}{row(f'Sales ({r["n_sales"]} items)', kes(r["tot_sales"]))}{row("Purchases (stock bought)", kes(r["tot_purch"]))}
+{head("Money in &amp; out")}{row(f'Sales ({r["n_sales"]} items)', kes(r["tot_sales"]))}{row("Purchases (stock bought)", kes(r["tot_purch"]))}{row("&nbsp;&nbsp;discount received from suppliers", kes(r["disc_received"]))}{row("&nbsp;&nbsp;discount allowed to customers (already taken off sales)", kes(r["disc_allowed"]))}
 {row("Expenses", kes(r["tot_exp"]))}{row("&nbsp;&nbsp;of which M-Pesa charges", kes(r["charges"]))}
 {row("Net profit", f'<span style="color:{col};">{kes(r["net"])}</span>', True)}
 {head("Credit loans")}{row(f'Given on credit in this period ({r["n_given"]})', kes(r["given"]))}{row("Repayments received in this period", kes(r["repaid"]))}

@@ -18,15 +18,16 @@ bp = Blueprint("backup", __name__, url_prefix="/api")
 # table -> columns that are backed up / restored (user_id is set on restore)
 TABLES = {
     "products":    ["id", "name", "category", "cost", "price"],
-    "purchases":   ["id", "receipt_id", "date", "item", "category", "supplier", "account", "qty", "cost"],
-    "sales":       ["id", "receipt_id", "date", "item", "customer", "account", "qty", "price"],
-    "credit_sales": ["id", "receipt_id", "date", "customer", "item", "qty", "price", "total", "paid", "remaining"],
+    "purchases":   ["id", "receipt_id", "date", "item", "category", "supplier", "account", "qty", "cost", "discount"],
+    "sales":       ["id", "receipt_id", "date", "item", "customer", "account", "qty", "price", "discount", "served_by"],
+    "credit_sales": ["id", "receipt_id", "date", "customer", "item", "qty", "price", "total", "paid", "remaining", "discount", "served_by"],
     "credit_payments": ["id", "credit_sale_id", "date", "amount", "account"],
     "expenses":    ["id", "date", "name", "category", "amount", "account", "item", "qty"],
     "cash":        ["id", "date", "source", "account", "amount", "note"],
     "transfers":   ["id", "date", "from_account", "to_account", "amount", "note"],
     "pumice":      ["id", "date", "type", "item_desc", "qty", "amount", "item", "account", "cash_part"],
     "pumice_credit": ["id", "date", "customer", "item", "qty", "price", "paid"],
+    "day_openings": ["id", "date", "account", "amount"],
     "pumice_types": ["id", "name"],
     "customer_contacts": ["id", "name", "phone"],
     "stock_logs":  ["id", "date", "type", "item", "qty", "cost", "comment"],
@@ -37,9 +38,9 @@ TABLES = {
 NO_USER = {"credit_payments"}
 # delete children first, insert parents first
 DELETE_ORDER = ["credit_payments", "credit_sales", "sales", "purchases", "products",
-                "expenses", "cash", "transfers", "pumice", "pumice_credit", "pumice_types", "customer_contacts", "stock_logs", "comments", "reconciliations"]
+                "expenses", "cash", "transfers", "pumice", "pumice_credit", "day_openings", "pumice_types", "customer_contacts", "stock_logs", "comments", "reconciliations"]
 INSERT_ORDER = ["products", "purchases", "sales", "credit_sales", "credit_payments",
-                "expenses", "cash", "transfers", "pumice", "pumice_credit", "pumice_types", "customer_contacts", "stock_logs", "comments", "reconciliations"]
+                "expenses", "cash", "transfers", "pumice", "pumice_credit", "day_openings", "pumice_types", "customer_contacts", "stock_logs", "comments", "reconciliations"]
 
 
 def build_backup(created_by):

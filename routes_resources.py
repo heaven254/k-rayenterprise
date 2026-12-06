@@ -165,14 +165,14 @@ def register_simple_resource(url, table, fields, numeric_fields=(), column_map=N
 
 register_simple_resource(
     "purchases", "purchases",
-    fields=["receipt_id", "date", "item", "category", "supplier", "account", "qty", "cost"],
-    numeric_fields=("receipt_id", "qty", "cost"),
+    fields=["receipt_id", "date", "item", "category", "supplier", "account", "qty", "cost", "discount"],
+    numeric_fields=("receipt_id", "qty", "cost", "discount"),
 )
 
 register_simple_resource(
     "sales", "sales",
-    fields=["receipt_id", "date", "item", "customer", "account", "qty", "price"],
-    numeric_fields=("receipt_id", "qty", "price"),
+    fields=["receipt_id", "date", "item", "customer", "account", "qty", "price", "discount"],
+    numeric_fields=("receipt_id", "qty", "price", "discount"),
 )
 
 register_simple_resource(
@@ -385,9 +385,9 @@ def create_credit_sale():
     with db_cursor(commit=True) as cur:
         cur.execute(
             """INSERT INTO credit_sales
-               (user_id, receipt_id, date, customer, item, qty, price, total, paid, remaining, served_by)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s) RETURNING *""",
-            (g.user_id, receipt_id, data.get("date"), customer, item, qty, price, total, total, g.name),
+               (user_id, receipt_id, date, customer, item, qty, price, total, paid, remaining, served_by, discount)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s, %s) RETURNING *""",
+            (g.user_id, receipt_id, data.get("date"), customer, item, qty, price, total, total, g.name, _num(data, "discount")),
         )
         row = row_to_dict(cur.fetchone())
         log_activity(cur, g.user_id, g.name, "created", "credit_sales", row["id"],
